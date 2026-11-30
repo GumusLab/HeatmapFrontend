@@ -348,6 +348,8 @@ export default function PersistentDrawerLeft({
   onMetadataSelectionChange,
   matrixOrientation,
   featureAxis,
+  clusterAxisChoice,
+  setClusterAxisChoice,
   setMatrixOrientation,
   reZscoreFilteredSubset,
   zScoreAxis,
@@ -410,6 +412,10 @@ export default function PersistentDrawerLeft({
   setColClusterValue: React.Dispatch<React.SetStateAction<number>>;
   matrixOrientation: string;
   featureAxis: 'row' | 'col' | null;
+  clusterAxisChoice: 'auto' | 'row' | 'col';
+  setClusterAxisChoice: React.Dispatch<
+    React.SetStateAction<'auto' | 'row' | 'col'>
+  >;
   setMatrixOrientation: React.Dispatch<React.SetStateAction<string>>;
   rowClusterValue: number;
   colClusterValue: number;
@@ -1647,6 +1653,62 @@ export default function PersistentDrawerLeft({
               selectedIndex={ORDER_INDEX[displayedColOrder]}
               handleItemClick={handleColItemClick}
             />
+          </div>
+        </div>
+        {/* Cluster analysis axis selector */}
+        <div
+          style={{
+            marginLeft: '10px',
+            marginRight: '10px',
+            marginTop: '8px',
+            marginBottom: '8px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '4px'
+          }}
+        >
+          <div style={sidebarSectionLabelStyle}>
+            Cluster Analysis Axis
+          </div>
+
+          <Select
+            value={clusterAxisChoice}
+            onChange={(event) =>
+              setClusterAxisChoice(
+                event.target.value as 'auto' | 'row' | 'col'
+              )
+            }
+            size="small"
+            fullWidth
+            inputProps={{ 'aria-label': 'Cluster analysis axis' }}
+            sx={{
+              fontFamily: SIDEBAR_FONT,
+              color: SIDEBAR_COLORS.secondaryText,
+              fontSize: '13px',
+              height: '34px',
+              backgroundColor: '#ffffff'
+            }}
+          >
+            <MenuItem value="auto">
+              Automatic (recommended)
+            </MenuItem>
+            <MenuItem value="row">
+              Rows (original data)
+            </MenuItem>
+            <MenuItem value="col">
+              Columns (original data)
+            </MenuItem>
+          </Select>
+
+          <div
+            style={{
+              fontFamily: SIDEBAR_FONT,
+              fontSize: '11px',
+              color: SIDEBAR_COLORS.secondaryText,
+              lineHeight: 1.4
+            }}
+          >
+            Select clusters axis for downstream analysis.
           </div>
         </div>
 

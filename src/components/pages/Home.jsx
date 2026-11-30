@@ -151,9 +151,6 @@ function Home() {
           marginTop: "5px",
         }}
       >
-        ClusterChirp is freely available for all users.
-        <br />
-        No registration required.
       </Typography>
     </Box>
   );

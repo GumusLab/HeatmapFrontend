@@ -191,6 +191,9 @@ export const DeckGLHeatmap = ({
   });
   const [colClustGroup, setColClusterValue] = useState(5);
   const [rowClustGroup, setRowClusterValue] = useState(5);
+  type ClusterAxisChoice = 'auto' | 'row' | 'col';
+  const [clusterAxisChoice, setClusterAxisChoice] =
+    useState<ClusterAxisChoice>('auto');
   const [OpacityValue, setOpacityValue] = useState(OPACITY);
   const [isDrawerOpen, setIsDrawerOpen] = useState(true);
   const [matrixOrientation, setMatrixOrientation] = useState('Original');
@@ -2338,20 +2341,36 @@ export const DeckGLHeatmap = ({
   const previousOrder = usePrevious(order);
   tooltipFunction = generateTooltipContent
 
-  const hasRowMetadata =
-    Object.keys(data?.cat_colors?.row ?? {}).length > 0;
+  // Count metadata fields on each original data axis.
+  const rowMetadataCount =
+    Object.keys(data?.cat_colors?.row ?? {}).length;
 
-  const hasColMetadata =
-    Object.keys(data?.cat_colors?.col ?? {}).length > 0;
+  const colMetadataCount =
+    Object.keys(data?.cat_colors?.col ?? {}).length;
 
-  let sourceFeatureAxis: 'row' | 'col' | null = null;
+  // Determine which original data axis contains the features
+  // to be selected for downstream cluster analysis.
+  let sourceFeatureAxis: 'row' | 'col';
 
-  if (hasColMetadata && !hasRowMetadata) {
+  if (clusterAxisChoice !== 'auto') {
+    // Explicit user selection takes priority.
+    sourceFeatureAxis = clusterAxisChoice;
+
+  } else if (homepage) {
+    // Homepage example: genes are in the original rows.
     sourceFeatureAxis = 'row';
-  } else if (hasRowMetadata && !hasColMetadata) {
+
+  } else if (colMetadataCount > rowMetadataCount) {
+    // Column metadata is richer: analyze row clusters.
+    sourceFeatureAxis = 'row';
+
+  } else if (rowMetadataCount > colMetadataCount) {
+    // Row metadata is richer: analyze column clusters.
     sourceFeatureAxis = 'col';
-  } else if (!hasRowMetadata && !hasColMetadata) {
-    // Preserve existing behavior for matrices without metadata.
+
+  } else {
+    // Equal metadata counts or no metadata.
+    // Default to rows; users can override this selection.
     sourceFeatureAxis = 'row';
   }
 
@@ -5707,6 +5726,8 @@ export const DeckGLHeatmap = ({
           onZScoreAxisChange={handleZScoreAxisChange}
           matrixOrientation={matrixOrientation}
           featureAxis={visualFeatureAxis}
+          clusterAxisChoice={clusterAxisChoice}
+          setClusterAxisChoice={setClusterAxisChoice}
           setMatrixOrientation={setMatrixOrientationWithHistory}
           onAnalysisChangeStart={saveUndoPoint}
           onGuiClusterRequest={handleGuiClusterRequest}

@@ -83,7 +83,7 @@ function Home() {
     >
       <input
         type="file"
-        accept=".csv, .tsv, .xlsx, .json"
+        accept=".csv,.tsv,.txt,.xlsx"
         onChange={handleFileChange}
         style={{ display: "none" }}
         id="file-upload"
@@ -151,6 +151,7 @@ function Home() {
           marginTop: "5px",
         }}
       >
+        Supported formats: CSV, TSV, TXT, XLSX
       </Typography>
     </Box>
   );

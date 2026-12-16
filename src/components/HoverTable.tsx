@@ -309,6 +309,7 @@ function ClusterInfoBox({
     if (onShowNetwork) onShowNetwork({ 
       geneIds: data.Nodes,
       metadata: {clusterId: data.Group},
+      featureAxis: data.featureAxis,
       filters: data.filters || {} // Pass current filters from cluster data
     });
     setTimeout(() => setNetworkLoading(false), 500);

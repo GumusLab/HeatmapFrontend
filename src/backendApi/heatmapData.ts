@@ -142,6 +142,8 @@ export const processHeatmapCommand = async (
       axis: 'row' | 'col';
       reZscoreFilteredSubset: boolean;
     };
+    clusterAxisChoice?: 'auto' | 'row' | 'col';
+    homepage?: boolean;
   }
 ): Promise<any> => {
   try {
@@ -157,7 +159,9 @@ export const processHeatmapCommand = async (
         transformation: {
           axis: 'row',
           reZscoreFilteredSubset: false
-        }
+        },
+        clusterAxisChoice: 'auto',
+        homepage: false
       }
     };
 
@@ -226,12 +230,14 @@ export const processWorkflowAction = async (
 export const getCorrelationNetwork = async (
   sessionId: string,
   nodes: string[],
-  filters?: any
+  filters: any,
+  featureAxis: 'row' | 'col'
 ): Promise<any> => {
   try {
     const requestData = {
       sessionId: sessionId,
       geneIds: nodes,
+      featureAxis: featureAxis,
       filters: filters || {
         correlationThreshold: 0.5,
         samples: [],

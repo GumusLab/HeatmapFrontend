@@ -146,7 +146,9 @@ export async function queryOllama(
     } = {
             axis: 'row',
             reZscoreFilteredSubset: false
-        }
+        },
+    clusterAxisChoice: 'auto' | 'row' | 'col' = 'auto',
+    homepage: boolean = false
 ): Promise<HeatmapResponse | { error: string }> {
     try {
         // Send the user query as a "command" to processHeatmapCommand API
@@ -156,7 +158,9 @@ export async function queryOllama(
             selections: {},
             clustering: {},
             visualParams: {},
-            transformation
+            transformation,
+            clusterAxisChoice,
+            homepage
         });
 
         // Validate and parse response

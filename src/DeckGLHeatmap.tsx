@@ -41,7 +41,12 @@ import {
   appendWorkflowAction,
   createEmptyWorkflowHistory,
   createWorkflowAction,
-  getActiveWorkflowActions
+  getActiveWorkflowActions,
+  prepareImportedWorkflowReplay
+} from './workflow';
+
+import type {
+  ImportedWorkflowReplay
 } from './workflow';
 
 // NOTE: center of the screen is 0, 0,
@@ -344,26 +349,19 @@ export const DeckGLHeatmap = ({
 
   const pendingClearCropWorkflowRef = useRef(false);
 
-  const pendingImportedWorkflowReplayRef = useRef<{
-    actions: WorkflowAction[];
-    preImportSnapshot: AnalysisSnapshot;
-    baselineDataStateVersion: number;
-    preImportWorkflowHistory: WorkflowHistoryState;
-    preImportUndoStack: AnalysisSnapshot[];
-    preImportRedoStack: AnalysisSnapshot[];
-    phase:
-    | 'waiting_for_baseline'
-    | 'running_action'
-    | 'ready_for_next_action'
-    | 'completed'
-    | 'failed';
-    index: number;
-  } | null>(null);
+  const pendingImportedWorkflowReplayRef = useRef<
+    ImportedWorkflowReplay<AnalysisSnapshot> | null
+  >(null);
 
   const [
     isImportedWorkflowRunning,
     setIsImportedWorkflowRunning
   ] = useState(false);
+
+  const [
+    importedReplayProgressVersion,
+    setImportedReplayProgressVersion
+  ] = useState(0);
 
   // Two separate lightweight version counters
   const [datastateVersion, setDataStateVersion] = useState(0);
@@ -751,13 +749,48 @@ export const DeckGLHeatmap = ({
   const handleRunImportedWorkflow = (
     actions: WorkflowAction[]
   ) => {
-    if (actions.length === 0) {
+    const preparation = prepareImportedWorkflowReplay({
+      actions,
+
+      existingReplay:
+        pendingImportedWorkflowReplayRef.current,
+
+      baselineDataStateVersion:
+        datastateVersion + 1,
+
+      captureState: () => ({
+        analysisSnapshot:
+          createAnalysisSnapshot(),
+
+        workflowHistory,
+
+        undoStack:
+          undoStackRef.current,
+
+        redoStack:
+          redoStackRef.current
+      })
+    });
+
+    if (preparation.status === 'empty') {
       return;
     }
 
-    const existingReplay =
-      pendingImportedWorkflowReplayRef.current;
+    if (preparation.status === 'already_running') {
+      console.warn(
+        '⚠️ IMPORTED WORKFLOW REPLAY ALREADY RUNNING'
+      );
+      return;
+    }
 
+    const replay = preparation.replay;
+
+    // Initialize the new replay using the preserved snapshots.
+    setIsImportedWorkflowRunning(true);
+
+    pendingImportedWorkflowReplayRef.current = replay;
+
+    // Clear history only after preserving the previous state.
     setWorkflowHistory(
       createEmptyWorkflowHistory()
     );
@@ -766,44 +799,6 @@ export const DeckGLHeatmap = ({
     redoStackRef.current = [];
 
     setHistoryVersion(prev => prev + 1);
-
-    if (
-      existingReplay?.phase === 'waiting_for_baseline' ||
-      existingReplay?.phase === 'running_action' ||
-      existingReplay?.phase === 'ready_for_next_action'
-    ) {
-      console.warn(
-        '⚠️ IMPORTED WORKFLOW REPLAY ALREADY RUNNING'
-      );
-      return;
-    }
-
-    setIsImportedWorkflowRunning(true);
-
-    pendingImportedWorkflowReplayRef.current = {
-      actions: [...actions],
-
-      preImportSnapshot: createAnalysisSnapshot(),
-
-      preImportWorkflowHistory: {
-        actions: [...workflowHistory.actions],
-        cursor: workflowHistory.cursor
-      },
-
-      preImportUndoStack: [
-        ...undoStackRef.current
-      ],
-
-      preImportRedoStack: [
-        ...redoStackRef.current
-      ],
-
-      baselineDataStateVersion:
-        datastateVersion + 1,
-
-      phase: 'waiting_for_baseline',
-      index: 0
-    };
 
     console.log(
       '🧼 IMPORTED WORKFLOW RESETTING TO BASELINE',
@@ -840,6 +835,11 @@ export const DeckGLHeatmap = ({
 
     replay.index += 1;
     replay.phase = 'ready_for_next_action';
+
+    // Trigger replay advancement after action completion.
+    setImportedReplayProgressVersion(
+      prev => prev + 1
+    );
 
     console.log(
       '✅ IMPORTED ACTION COMPLETED',
@@ -1897,6 +1897,8 @@ export const DeckGLHeatmap = ({
 
       setOpacityValue(value);
 
+      completeImportedWorkflowAction(action);
+
       return true;
     }
 
@@ -1916,6 +1918,8 @@ export const DeckGLHeatmap = ({
       } else {
         return false;
       }
+
+      completeImportedWorkflowAction(action);
 
       return true;
     }
@@ -2137,7 +2141,10 @@ export const DeckGLHeatmap = ({
         );
       }
     }
-  }, [datastateVersion]);
+  }, [
+    datastateVersion,
+    importedReplayProgressVersion
+  ]);
 
   const handleGuiClearFiltersRequest = () => {
     saveUndoPoint();
@@ -2350,7 +2357,7 @@ export const DeckGLHeatmap = ({
 
   // Determine which original data axis contains the features
   // to be selected for downstream cluster analysis.
-  let sourceFeatureAxis: 'row' | 'col';
+  let sourceFeatureAxis: 'row' | 'col' | null;
 
   if (clusterAxisChoice !== 'auto') {
     // Explicit user selection takes priority.
@@ -2360,18 +2367,20 @@ export const DeckGLHeatmap = ({
     // Homepage example: genes are in the original rows.
     sourceFeatureAxis = 'row';
 
-  } else if (colMetadataCount > rowMetadataCount) {
-    // Column metadata is richer: analyze row clusters.
+  } else if (colMetadataCount > 0 && rowMetadataCount === 0) {
+    // Metadata exists exclusively on columns:
+    // biological features are in the original rows.
     sourceFeatureAxis = 'row';
 
-  } else if (rowMetadataCount > colMetadataCount) {
-    // Row metadata is richer: analyze column clusters.
+  } else if (rowMetadataCount > 0 && colMetadataCount === 0) {
+    // Metadata exists exclusively on rows:
+    // biological features are in the original columns.
     sourceFeatureAxis = 'col';
 
   } else {
-    // Equal metadata counts or no metadata.
-    // Default to rows; users can override this selection.
-    sourceFeatureAxis = 'row';
+    // Metadata on both axes or no metadata:
+    // require an explicit user selection.
+    sourceFeatureAxis = null;
   }
 
   const visualFeatureAxis =
@@ -2398,6 +2407,7 @@ export const DeckGLHeatmap = ({
         setClickedClusterData({
           Nodes: info.object.nodes,
           Group: info.object.text,
+          featureAxis: sourceFeatureAxis,
           filters: filters // Include current filters
         });
         setIsTableVisible(true);
@@ -2589,7 +2599,15 @@ export const DeckGLHeatmap = ({
     try {
       // Send the selected pathway back to the backend to get filtered data
       const filterMessage = `show genes from pathway: ${selectedPathway.name}`;
-      const res = await queryOllama(filterMessage, sessionID, filters, commandHistory, transformation);
+      const res = await queryOllama(
+        filterMessage,
+        sessionID,
+        filters,
+        commandHistory,
+        transformation,
+        clusterAxisChoice,
+        homepage
+      );
 
       hideLoading();
 
@@ -2640,7 +2658,14 @@ export const DeckGLHeatmap = ({
     setLastSearchQuery("");
   };
 
-  const handleOllamaSendClick = async (message: string): Promise<{ success: boolean; message: string }> => {
+  const handleOllamaSendClick = async (
+    message: string,
+    axisChoice?: 'row' | 'col'
+  ): Promise<{
+    success: boolean;
+    message: string;
+    requiresAxisConfirmation?: boolean;
+  }> => {
     if (!message.trim()) {
       throw new Error("Please enter a command");
     }
@@ -2667,13 +2692,44 @@ export const DeckGLHeatmap = ({
         }
       );
 
-      const res = await queryOllama(backendMessage, sessionID, filters, commandHistory, transformation);
+      const effectiveClusterAxisChoice =
+        axisChoice ?? clusterAxisChoice;
+
+      // Persist an explicit selection for subsequent commands.
+      if (axisChoice) {
+        setClusterAxisChoice(axisChoice);
+      }
+
+      const res = await queryOllama(
+        backendMessage,
+        sessionID,
+        filters,
+        commandHistory,
+        transformation,
+        effectiveClusterAxisChoice,
+        homepage
+      );
       hideLoading(); // Hide loading bar as soon as AI responds
 
       console.log('***** res is as follows *******', res)
 
       // --- Handle Errors from AI/Backend ---
       if ("error" in res) {
+
+        // Axis confirmation is an expected interaction,
+        // not a generic command failure.
+        if (
+          (res as any).code === "AXIS_CONFIRMATION_REQUIRED" ||
+          (res as any).requires_axis_confirmation === true
+        ) {
+          return {
+            success: false,
+            message:
+              res.error ||
+              "Please select Rows or Columns as the biological feature axis.",
+            requiresAxisConfirmation: true
+          };
+        }
         const suggestions = (res as any).suggestions as string[] | undefined;
         let errorMessage = res.error || "Sorry, I couldn't process that command.";
         let chatMessage = errorMessage; // Short version for chat history
@@ -2705,6 +2761,17 @@ export const DeckGLHeatmap = ({
         linkage,
         resolved_filters
       } = res;
+
+      // Prefer the backend's authoritative axis resolution.
+      // Retain the frontend resolver as a compatibility fallback.
+      const backendResolvedFeatureAxis =
+        (res as any).resolved_feature_axis;
+
+      const commandFeatureAxis: 'row' | 'col' | null =
+        backendResolvedFeatureAxis === 'row' ||
+        backendResolvedFeatureAxis === 'col'
+          ? backendResolvedFeatureAxis
+          : sourceFeatureAxis;
 
       let zScoreAxisFromResponse: ZScoreAxis | null = null;
 
@@ -2910,9 +2977,9 @@ export const DeckGLHeatmap = ({
 
       if (action === 'sort_by_expression') {
         const expressionSortTarget =
-          sourceFeatureAxis === 'col'
+          commandFeatureAxis === 'col'
             ? 'rows'
-            : sourceFeatureAxis === 'row'
+            : commandFeatureAxis === 'row'
               ? 'columns'
               : null;
 
@@ -3243,7 +3310,7 @@ export const DeckGLHeatmap = ({
           }
 
         } else if (action === "sort_by_expression") {
-          if (sourceFeatureAxis === 'col') {
+          if (commandFeatureAxis === 'col') {
             // Features are physical columns:
             // sort physical rows by this feature's values.
             setOrder((prev) => ({
@@ -3252,7 +3319,7 @@ export const DeckGLHeatmap = ({
               sortByRowCat: "",
               sortRowsByColName: value
             }));
-          } else if (sourceFeatureAxis === 'row') {
+          } else if (commandFeatureAxis === 'row') {
             // Features are physical rows:
             // sort physical columns by this feature's values.
             setOrder((prev) => ({
@@ -4129,6 +4196,7 @@ export const DeckGLHeatmap = ({
 
           if (
             currentImportedAction?.type === 'sort_by_metadata' ||
+            currentImportedAction?.type === 'set_metadata_categories' ||
             currentImportedAction?.type === 'sort_by_expression' ||
             currentImportedAction?.type === 'transpose' ||
             currentImportedAction?.type === 'sort' ||
@@ -5610,6 +5678,7 @@ export const DeckGLHeatmap = ({
             setClickedClusterData({
               Nodes: obj.nodes,
               Group: obj.text,
+              featureAxis: sourceFeatureAxis,
               filters: filters // Include current filters
             });
             setIsTableVisible(true);
@@ -5750,7 +5819,10 @@ export const DeckGLHeatmap = ({
             onExternalCommandHandled
           ) => (
             <ChatBox
-              onSendMessage={(message: string) => handleOllamaSendClick(message)}
+              onSendMessage={(
+                message: string,
+                axisChoice?: 'row' | 'col'
+              ) => handleOllamaSendClick(message, axisChoice)}
               commandHistory={commandHistory}
               rotatingGifUrl={rotatingGifUrl}
               placeholder="Chat with AI Assistant"

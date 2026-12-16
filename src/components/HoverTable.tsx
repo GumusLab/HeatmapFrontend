@@ -306,12 +306,15 @@ function ClusterInfoBox({
 
   const handleVisualizeNetwork = () => {
     setNetworkLoading(true);
-    if (onShowNetwork) onShowNetwork({ 
+
+    const networkPayload = {
       geneIds: data.Nodes,
       metadata: {clusterId: data.Group},
       featureAxis: data.featureAxis,
-      filters: data.filters || {} // Pass current filters from cluster data
-    });
+      filters: data.filters || {}
+    };
+
+    if (onShowNetwork) onShowNetwork(networkPayload);
     setTimeout(() => setNetworkLoading(false), 500);
   };
   

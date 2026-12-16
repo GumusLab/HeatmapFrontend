@@ -3210,10 +3210,21 @@ useEffect(() => {
       setIsLoadingNetwork(true);
       console.log('🎯 Fetching network data once...');
       
+      const featureAxis = networkData.featureAxis;
+
+      if (featureAxis !== 'row' && featureAxis !== 'col') {
+        throw new Error(
+          'Feature orientation has not been confirmed. ' +
+          'Select Rows or Columns in the Cluster Analysis Axis ' +
+          'control before creating a correlation network.'
+        );
+      }
+
       const networkResponse = await getCorrelationNetwork(
         networkData.sessionId,
         networkData.geneIds,
-        networkData.filters
+        networkData.filters,
+        featureAxis
       );
       
       if (!networkResponse || !networkResponse.correlationMatrix) {

@@ -20,7 +20,14 @@ import CloseIcon from '@mui/icons-material/Close';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 
 interface ChatInputProps {
-  onSendMessage: (message: string) => Promise<{ success: boolean; message: string }>;
+  onSendMessage: (
+    message: string,
+    axisChoice?: 'row' | 'col'
+  ) => Promise<{
+    success: boolean;
+    message: string;
+    requiresAxisConfirmation?: boolean;
+  }>;
   commandHistory?: string[];
   rotatingGifUrl?: string;
   placeholder?: string;
@@ -47,7 +54,8 @@ interface ChatMessage {
   id: string;
   text: string;
   timestamp: Date;
-  status: 'sending' | 'processing' | 'success' | 'error';
+  status: 'sending' | 'processing' | 'success' | 'error' | 'awaiting_axis';
+  requiresAxisConfirmation?: boolean;
   response?: string;
   errorMessage?: string;
 }
@@ -73,6 +81,10 @@ const ChatBox: React.FC<ChatInputProps> = ({
   const [showSuggestionsPanel, setShowSuggestionsPanel] = useState<boolean>(false);
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [recentMessages, setRecentMessages] = useState<ChatMessage[]>([]);
+
+  const hasPendingAxisConfirmation = recentMessages.some(
+    message => message.requiresAxisConfirmation
+  );
   const [currentStatus, setCurrentStatus] = useState<string>('');
   const [statusTimeoutId, setStatusTimeoutId] = useState<NodeJS.Timeout | null>(null);
 
@@ -173,11 +185,50 @@ const ChatBox: React.FC<ChatInputProps> = ({
           ? 'rows'
           : 'columns';
 
-  const dynamicFilterSuggestions = Object.entries(sampleMetadataValues)
-    // Avoid PatientID-like fields with dozens/hundreds of values
-    .filter(([_, values]) => values.length >= 2 && values.length <= 6)
-    .flatMap(([metadata, values]) =>
-      values.map(value => `Filter ${metadata} to ${value}`)
+  // Identify fields present on both metadata axes.
+  // These are excluded because the current command contract
+  // cannot unambiguously distinguish identical field names.
+  const sharedMetadataFieldNames = new Set(
+    Object.keys(rowMetadataValues)
+      .map(metadata => metadata.toLowerCase())
+      .filter(metadata =>
+        Object.keys(colMetadataValues).some(
+          columnMetadata => columnMetadata.toLowerCase() === metadata
+        )
+      )
+  );
+
+  const getQuickFilterSuggestions = (
+    metadataValues: Record<string, string[]>
+  ): string[] => {
+    return Object.entries(metadataValues)
+      .filter(([metadata, values]) =>
+        !sharedMetadataFieldNames.has(metadata.toLowerCase()) &&
+        values.length >= 2
+      )
+      .slice(0, 3)
+      .map(
+        ([metadata, values]) =>
+          `Filter ${metadata} to ${values[0]}`
+      );
+  };
+
+  const rowDynamicFilterSuggestions =
+    getQuickFilterSuggestions(rowMetadataValues);
+
+  const colDynamicFilterSuggestions =
+    getQuickFilterSuggestions(colMetadataValues);
+
+  // Interleave both axes so neither is overlooked.
+  const dynamicFilterSuggestions = [
+    rowDynamicFilterSuggestions[0],
+    colDynamicFilterSuggestions[0],
+    ...rowDynamicFilterSuggestions.slice(1),
+    ...colDynamicFilterSuggestions.slice(1)
+  ]
+    .filter((suggestion): suggestion is string => Boolean(suggestion))
+    .filter((suggestion, index, suggestions) =>
+      suggestions.indexOf(suggestion) === index
     )
     .slice(0, 6);
 
@@ -256,11 +307,7 @@ const ChatBox: React.FC<ChatInputProps> = ({
     } = options;
     const command = (messageOverride ?? inputValue).trim();
 
-    if (command && !disabled && !isProcessing) {
-      // Collapse AI panel back to default sidebar
-      if (collapsePanel) {
-        onCommandRun?.();
-      }
+    if (command && !disabled && !isProcessing && !hasPendingAxisConfirmation) {
       const messageId = Date.now().toString();
       const newMessage: ChatMessage = {
         id: messageId,
@@ -291,17 +338,30 @@ const ChatBox: React.FC<ChatInputProps> = ({
         //setCurrentStatus(result.message || 'Command executed successfully!');
         setCurrentStatus('');
         setRecentMessages(prev =>
-          prev.map(msg =>
-            msg.id === messageId
-              ? {
-                ...msg,
-                status: result.success ? 'success' : 'error',
-                response: result.success ? result.message : undefined,
-                errorMessage: result.success ? undefined : result.message
-              }
-              : msg
-          )
+          prev.map(msg => {
+            if (msg.id !== messageId) return msg;
+
+            return {
+              ...msg,
+              status: result.requiresAxisConfirmation
+                ? 'awaiting_axis'
+                : result.success ? 'success' : 'error',
+              requiresAxisConfirmation: Boolean(
+                result.requiresAxisConfirmation
+              ),
+              response: result.success ? result.message : undefined,
+              errorMessage: result.success || result.requiresAxisConfirmation
+                ? undefined
+                : result.message
+            };
+          })
         );
+
+        // Keep the AI panel expanded if axis confirmation
+        // is required. Otherwise preserve the normal collapse behavior.
+        if (collapsePanel && !result.requiresAxisConfirmation) {
+          onCommandRun?.();
+        }
 
         // Clear any existing timeout
         if (statusTimeoutId) {
@@ -327,6 +387,89 @@ const ChatBox: React.FC<ChatInputProps> = ({
         setInputValue('');
         setShowSuggestionsPanel(reopenSuggestions);
       }
+    }
+  };
+
+  const handleAxisSelection = async (
+    messageId: string,
+    axisChoice: 'row' | 'col'
+  ): Promise<void> => {
+
+    if (isProcessing) return;
+
+    const pendingMessage = recentMessages.find(
+      message =>
+        message.id === messageId &&
+        message.requiresAxisConfirmation
+    );
+
+    if (!pendingMessage) return;
+
+    setIsProcessing(true);
+    setCurrentStatus(
+      `Retrying command using ${axisChoice === 'row' ? 'Rows' : 'Columns'} as biological features...`
+    );
+
+    setRecentMessages(prev =>
+      prev.map(msg =>
+        msg.id === messageId
+          ? { ...msg, status: 'processing' }
+          : msg
+      )
+    );
+
+    try {
+      const result = await onSendMessage(
+        pendingMessage.text,
+        axisChoice
+      );
+
+      setRecentMessages(prev =>
+        prev.map(msg => {
+          if (msg.id !== messageId) return msg;
+
+          return {
+            ...msg,
+            status: result.requiresAxisConfirmation
+              ? 'awaiting_axis'
+              : result.success ? 'success' : 'error',
+            requiresAxisConfirmation: Boolean(
+              result.requiresAxisConfirmation
+            ),
+            response: result.success ? result.message : undefined,
+            errorMessage: result.success || result.requiresAxisConfirmation
+              ? undefined
+              : result.message
+          };
+        })
+      );
+
+      // Collapse only after the original command succeeds.
+      if (result.success && !result.requiresAxisConfirmation) {
+        onCommandRun?.();
+      }
+
+    } catch (error) {
+      const errorMessage = error instanceof Error
+        ? error.message
+        : 'Unknown error occurred';
+
+      setRecentMessages(prev =>
+        prev.map(msg =>
+          msg.id === messageId
+            ? {
+                ...msg,
+                status: 'error',
+                requiresAxisConfirmation: false,
+                errorMessage
+              }
+            : msg
+        )
+      );
+
+    } finally {
+      setIsProcessing(false);
+      setCurrentStatus('');
     }
   };
 
@@ -434,6 +577,8 @@ const ChatBox: React.FC<ChatInputProps> = ({
       case 'sending':
       case 'processing':
         return <CircularProgress size={16} />;
+      case 'awaiting_axis':
+        return <ArrowForwardIcon style={{ color: '#1976d2', fontSize: 16 }} />;
       case 'success':
         return <CheckCircleIcon style={{ color: '#4caf50', fontSize: 16 }} />;
       case 'error':
@@ -459,7 +604,7 @@ const ChatBox: React.FC<ChatInputProps> = ({
         onKeyPress={handleKeyPress}
         onFocus={handleInputFocus}
         fullWidth={true}
-        disabled={disabled || isProcessing}
+        disabled={disabled || isProcessing || hasPendingAxisConfirmation}
         sx={{
           backgroundColor,
           border: 'none',
@@ -498,7 +643,7 @@ const ChatBox: React.FC<ChatInputProps> = ({
                 style={{ cursor: isProcessing ? "not-allowed" : "pointer" }}
                 aria-label="send message"
                 onClick={() => handleSendClick()}
-                disabled={!inputValue.trim() || disabled || isProcessing}
+                disabled={!inputValue.trim() || disabled || isProcessing || hasPendingAxisConfirmation}
               >
                 {isProcessing ? (
                   <CircularProgress size={20} />
@@ -518,6 +663,100 @@ const ChatBox: React.FC<ChatInputProps> = ({
           backgroundRepeat: "no-repeat",
         }}
       />
+
+      {/* Biological feature-axis confirmation */}
+      {hasPendingAxisConfirmation && (
+        <Paper
+          elevation={1}
+          sx={{
+            width: '100%',
+            boxSizing: 'border-box',
+            padding: '12px',
+            marginTop: '6px',
+            border: '1px solid #90caf9',
+            borderRadius: '8px',
+            backgroundColor: 'rgba(227,242,253,0.65)'
+          }}
+        >
+          <Typography
+            variant="body2"
+            sx={{ fontWeight: 600, color: '#1565c0', mb: 0.5 }}
+          >
+            Select the biological feature axis
+          </Typography>
+
+          <Typography
+            variant="caption"
+            sx={{ display: 'block', color: '#444', mb: 1 }}
+          >
+            The dataset metadata cannot determine whether biological
+            features are arranged in rows or columns. Choose one to
+            retry your original command.
+          </Typography>
+
+          {recentMessages
+            .filter(message => message.requiresAxisConfirmation)
+            .map(message => (
+              <Box
+                key={`axis-confirmation-${message.id}`}
+                sx={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 1
+                }}
+              >
+                <Typography
+                  variant="caption"
+                  sx={{ fontWeight: 500, color: '#333' }}
+                >
+                  Command: {message.text}
+                </Typography>
+
+                <Box sx={{ display: 'flex', gap: 1 }}>
+                  <button
+                    type="button"
+                    aria-label="Select rows as biological features"
+                    disabled={isProcessing}
+                    onClick={() => {
+                      void handleAxisSelection(message.id, 'row');
+                    }}
+                    style={{
+                      padding: '7px 18px',
+                      border: '1px solid #1976d2',
+                      borderRadius: 6,
+                      background: '#fff',
+                      color: '#1976d2',
+                      fontWeight: 600,
+                      cursor: isProcessing ? 'not-allowed' : 'pointer'
+                    }}
+                  >
+                    Rows
+                  </button>
+
+                  <button
+                    type="button"
+                    aria-label="Select columns as biological features"
+                    disabled={isProcessing}
+                    onClick={() => {
+                      void handleAxisSelection(message.id, 'col');
+                    }}
+                    style={{
+                      padding: '7px 18px',
+                      border: '1px solid #1976d2',
+                      borderRadius: 6,
+                      background: '#fff',
+                      color: '#1976d2',
+                      fontWeight: 600,
+                      cursor: isProcessing ? 'not-allowed' : 'pointer'
+                    }}
+                  >
+                    Columns
+                  </button>
+                </Box>
+              </Box>
+            ))}
+        </Paper>
+      )}
 
       {/* Recent messages panel - positioned higher to avoid overlap */}
       {recentMessages.length > 0 && !isProcessing && !currentStatus && (
@@ -620,7 +859,7 @@ const ChatBox: React.FC<ChatInputProps> = ({
       {/* Enhanced Suggestions Panel - only show when not processing and no status */}
       {/* Enhanced Suggestions Panel - centered and compact */}
       {
-        showSuggestions && showSuggestionsPanel && !disabled && !isProcessing && !currentStatus && (
+        showSuggestions && showSuggestionsPanel && !disabled && !isProcessing && !currentStatus && !hasPendingAxisConfirmation && (
           <Paper
             ref={suggestionsRef}
             elevation={1}

@@ -886,17 +886,46 @@ export default function PersistentDrawerLeft({
         ? colMetadataValues
         : {};
 
-  const appliedSampleMetadataFields = new Set(
-    (
-      sampleMetadataSourceAxis === 'row'
-        ? filters?.row || []
-        : filters?.col || []
-    )
+  // --------------------------------------------------
+  // Display metadata according to current orientation.
+  // Original metadata identities remain unchanged.
+  // --------------------------------------------------
+
+  const displayedRowMetadataValues = isTransposed
+    ? colMetadataValues
+    : rowMetadataValues;
+
+  const displayedColMetadataValues = isTransposed
+    ? rowMetadataValues
+    : colMetadataValues;
+
+  // Map applied filters to their currently displayed axes.
+  const appliedRowMetadataFields = new Set(
+    ((isTransposed ? filters?.col : filters?.row) || [])
       .map((filter: any) => filter?.field)
       .filter(Boolean)
       .map((field: string) => field.toLowerCase())
   );
 
+  const appliedColMetadataFields = new Set(
+    ((isTransposed ? filters?.row : filters?.col) || [])
+      .map((filter: any) => filter?.field)
+      .filter(Boolean)
+      .map((field: string) => field.toLowerCase())
+  );
+
+  // Exclude duplicate field names across original axes.
+  const sharedMetadataFieldNames = new Set(
+    Object.keys(rowMetadataValues)
+      .map(metadata => metadata.toLowerCase())
+      .filter(metadata =>
+        Object.keys(colMetadataValues).some(
+          columnMetadata => columnMetadata.toLowerCase() === metadata
+        )
+      )
+  );
+
+  // Preserve existing sample metadata sorting behavior.
   const sampleMetadataDisplayAxis =
     sampleMetadataSourceAxis === null
       ? null
@@ -908,35 +937,55 @@ export default function PersistentDrawerLeft({
           ? 'rows'
           : 'columns';
 
-  const metadataFilterCommands = Object.entries(sampleMetadataValues)
-    .filter(
-      ([metadata]) =>
-        !appliedSampleMetadataFields.has(metadata.toLowerCase())
-    )
-    .filter(
-      ([_, values]) =>
-        values.length >= 2 && values.length <= 12
+  // Generate entries from the currently displayed metadata axes.
+  const rowMetadataFilterEntries =
+    Object.entries(displayedRowMetadataValues).filter(([metadata]) =>
+      !appliedRowMetadataFields.has(metadata.toLowerCase()) &&
+      !sharedMetadataFieldNames.has(metadata.toLowerCase())
+    );
+
+  const colMetadataFilterEntries =
+    Object.entries(displayedColMetadataValues).filter(([metadata]) =>
+      !appliedColMetadataFields.has(metadata.toLowerCase()) &&
+      !sharedMetadataFieldNames.has(metadata.toLowerCase())
+    );
+
+  // Row metadata: show up to four actual values.
+  const rowMetadataFilterCommands = rowMetadataFilterEntries
+    .filter(([_, values]) =>
+      Array.isArray(values) && values.length >= 2
     )
     .flatMap(([metadata, values]) =>
-      values.map(
+      values.slice(0, 4).map(
         value => `Filter ${metadata} to ${value}`
       )
     );
 
-  const metadataPlaceholderFilterCommands =
-    Object.entries(sampleMetadataValues)
-      .filter(
-        ([metadata]) =>
-          !appliedSampleMetadataFields.has(metadata.toLowerCase())
+  // Add a generic option when more than four values exist.
+  const rowMetadataPlaceholderFilterCommands =
+    rowMetadataFilterEntries
+      .filter(([_, values]) =>
+        Array.isArray(values) && values.length > 4
       )
-      .filter(
-        ([_, values]) =>
-          values.length > 12
+      .map(([metadata]) => `Filter ${metadata} to [value]`);
+
+  // Column metadata: same four-value limit.
+  const colMetadataFilterCommands = colMetadataFilterEntries
+    .filter(([_, values]) =>
+      Array.isArray(values) && values.length >= 2
+    )
+    .flatMap(([metadata, values]) =>
+      values.slice(0, 4).map(
+        value => `Filter ${metadata} to ${value}`
       )
-      .map(
-        ([metadata]) =>
-          `Filter ${metadata} to [value]`
-      );
+    );
+
+  const colMetadataPlaceholderFilterCommands =
+    colMetadataFilterEntries
+      .filter(([_, values]) =>
+        Array.isArray(values) && values.length > 4
+      )
+      .map(([metadata]) => `Filter ${metadata} to [value]`);
 
   const metadataSortCommands =
     sampleMetadataDisplayAxis === null
@@ -948,9 +997,27 @@ export default function PersistentDrawerLeft({
         );
 
   const metadataCommandGuide = {
+    ...(rowMetadataFilterCommands.length > 0 ||
+      rowMetadataPlaceholderFilterCommands.length > 0
+      ? {
+        'row metadata filters': [
+          ...rowMetadataFilterCommands,
+          ...rowMetadataPlaceholderFilterCommands
+        ]
+      }
+      : {}),
+
+    ...(colMetadataFilterCommands.length > 0 ||
+      colMetadataPlaceholderFilterCommands.length > 0
+      ? {
+        'column metadata filters': [
+          ...colMetadataFilterCommands,
+          ...colMetadataPlaceholderFilterCommands
+        ]
+      }
+      : {}),
+
     filtering: [
-      ...metadataFilterCommands,
-      ...metadataPlaceholderFilterCommands,
       "Clear all filters"
     ],
 
@@ -1690,7 +1757,7 @@ export default function PersistentDrawerLeft({
             }}
           >
             <MenuItem value="auto">
-              Automatic (recommended)
+              Automatic (when unambiguous)
             </MenuItem>
             <MenuItem value="row">
               Rows (original data)
@@ -1710,6 +1777,22 @@ export default function PersistentDrawerLeft({
           >
             Select clusters axis for downstream analysis.
           </div>
+
+          {clusterAxisChoice === 'auto' && featureAxis === null && (
+            <div
+              role="status"
+              style={{
+                fontFamily: SIDEBAR_FONT,
+                fontSize: '11px',
+                color: SIDEBAR_COLORS.primary,
+                lineHeight: 2,
+                marginTop: '3px'
+              }}
+            >
+              Automatic orientation is ambiguous! Select Rows or Columns
+              to enable cluster analysis.
+            </div>
+          )}
         </div>
 
         {/* Cluster depth controls */}

@@ -131,6 +131,7 @@ const HeatmapWrapper: React.FC<HeatmapWrapperProps> = ({
         global3DError: global3DLoadingStatus === 'failed' ? "Failed to load 3D layout." :
           global3DLoadingStatus === 'disabled' ? "3D layout generation is disabled on the server." : null
       };
+
       setnetworkData(formattedNetworkData);
       setShowNetwork(true);
     }, 100); // Small delay to prevent rapid updates
@@ -464,13 +465,15 @@ const HeatmapWrapper: React.FC<HeatmapWrapperProps> = ({
       global3DPositions: networkData.global3DPositions,
       isGlobal3DLoading: networkData.isGlobal3DLoading,
       global3DError: networkData.global3DError,
-      metadata: networkData.metadata
+      metadata: networkData.metadata,
+      featureAxis: networkData.featureAxis
     };
 
     console.log('🔄 Memoized network data created:', {
       sessionId: memoized.sessionId,
       clusterName: memoized.clusterName,
-      geneCount: memoized.geneIds?.length
+      geneCount: memoized.geneIds?.length,
+      featureAxis: memoized.featureAxis
     });
 
     return memoized;
@@ -482,7 +485,8 @@ const HeatmapWrapper: React.FC<HeatmapWrapperProps> = ({
     networkData?.global3DPositions,
     networkData?.isGlobal3DLoading,
     networkData?.global3DError,
-    networkData?.metadata
+    networkData?.metadata,
+    networkData?.featureAxis
   ]);
 
   return (

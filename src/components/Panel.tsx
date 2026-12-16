@@ -998,23 +998,23 @@ export default function PersistentDrawerLeft({
 
   const metadataCommandGuide = {
     ...(rowMetadataFilterCommands.length > 0 ||
-        rowMetadataPlaceholderFilterCommands.length > 0
+      rowMetadataPlaceholderFilterCommands.length > 0
       ? {
-          'row metadata filters': [
-            ...rowMetadataFilterCommands,
-            ...rowMetadataPlaceholderFilterCommands
-          ]
-        }
+        'row metadata filters': [
+          ...rowMetadataFilterCommands,
+          ...rowMetadataPlaceholderFilterCommands
+        ]
+      }
       : {}),
 
     ...(colMetadataFilterCommands.length > 0 ||
-        colMetadataPlaceholderFilterCommands.length > 0
+      colMetadataPlaceholderFilterCommands.length > 0
       ? {
-          'column metadata filters': [
-            ...colMetadataFilterCommands,
-            ...colMetadataPlaceholderFilterCommands
-          ]
-        }
+        'column metadata filters': [
+          ...colMetadataFilterCommands,
+          ...colMetadataPlaceholderFilterCommands
+        ]
+      }
       : {}),
 
     filtering: [
@@ -1784,12 +1784,12 @@ export default function PersistentDrawerLeft({
               style={{
                 fontFamily: SIDEBAR_FONT,
                 fontSize: '11px',
-                color: SIDEBAR_COLORS.secondaryText,
-                lineHeight: 1.4,
+                color: SIDEBAR_COLORS.primary,
+                lineHeight: 2,
                 marginTop: '3px'
               }}
             >
-              Automatic orientation is ambiguous. Select Rows or Columns
+              Automatic orientation is ambiguous! Select Rows or Columns
               to enable cluster analysis.
             </div>
           )}

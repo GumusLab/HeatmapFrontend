@@ -1,11 +1,11 @@
 # Build stage
-FROM node:18-alpine AS build
+FROM node:24-alpine AS build
 
 # Set working directory
 WORKDIR /app
 
 # Native build dependencies required by canvas on Alpine
-RUN apk add --no-cache \
+RUN apk upgrade --no-cache && apk add --no-cache \
     python3 \
     py3-setuptools \
     make \
@@ -37,6 +37,9 @@ RUN npm run build
 
 # Production stage
 FROM nginx:alpine
+
+# Apply available security updates to runtime packages
+RUN apk upgrade --no-cache
 
 # Copy built assets from build stage
 COPY --from=build /app/build /usr/share/nginx/html

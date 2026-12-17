@@ -207,6 +207,15 @@ If you use ClusterChirp in your research, please cite:
 > Rawal, O., et al. "ClusterChirp: A GPU-accelerated Web Server for Natural Language-Guided Interactive Visualization and Analysis of Large Omics Data." arXiv preprint (2026).
 > [https://doi.org/10.48550/arXiv.2602.08280](https://doi.org/10.48550/arXiv.2602.08280)
 
+## License
+
+The original ClusterChirp software is licensed under the
+GNU Affero General Public License, version 3.0
+([AGPL-3.0](LICENSE)).
+
+Third-party software, dependencies, datasets, and other
+assets remain subject to their respective licensing terms.
+
 ## Project and Availability
 
 This project is developed by the [Gumus Lab](https://github.com/GumusLab) at the Icahn School of Medicine at Mount Sinai.

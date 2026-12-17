@@ -189,6 +189,40 @@ function Home() {
             <strong>Welcome to ClusterChirp! </strong>
             Upload your data for on-the-fly clustering to uncover patterns and trends.
             Interact directly with the visualizations, explore your data using built-in AI Assistant!
+            <span
+              style={{
+                display: "block",
+                fontSize: "12px",
+                lineHeight: 1.4,
+                marginTop: "4px",
+                color: "#555",
+              }}
+            >
+              Software license:{" "}
+              <a
+                href="https://github.com/GumusLab/HeatmapFrontend/blob/main/LICENSE"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                GNU AGPL-3.0
+              </a>
+              {" · "}
+              <a
+                href="https://github.com/GumusLab/HeatmapFrontend"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Frontend source
+              </a>
+              {" · "}
+              <a
+                href="https://github.com/GumusLab/HeatmapBackend"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Backend source
+              </a>
+            </span>
             {/* <strong>Welcome to ClusterChirp!</strong>  Upload your data to perform on-the fly clustering and uncover patterns, trends, and anomalies. Interact directly with visualizations or explore using our built-in AI chatbot. Powerful analytics, intuitive interface. */}
           </Typography>
           <Box

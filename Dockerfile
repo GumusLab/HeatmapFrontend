@@ -40,6 +40,7 @@ FROM nginx:alpine
 
 # Copy built assets from build stage
 COPY --from=build /app/build /usr/share/nginx/html
+COPY --chmod=0644 LICENSE /usr/share/nginx/html/LICENSE
 
 # Copy nginx configuration if needed
 RUN cat > /etc/nginx/conf.d/default.conf << 'EOF'
@@ -51,6 +52,12 @@ server {
         root /usr/share/nginx/html;
         index index.html index.htm;
         try_files $uri $uri/ /index.html;
+    }
+
+    location = /LICENSE {
+        root /usr/share/nginx/html;
+        default_type text/plain;
+        try_files $uri =404;
     }
 
     # API proxy to backend container

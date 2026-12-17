@@ -46,3 +46,6 @@ docs/
 *.log
 tmp/
 temp/
+# Docker Compose configuration
+.env.*
+compose.yml

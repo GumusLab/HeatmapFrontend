@@ -21,3 +21,8 @@
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+
+# Docker Compose runtime configuration
+/.env
+/.env.*
+!/.env.example

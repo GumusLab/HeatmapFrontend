@@ -36,6 +36,7 @@ import CircularProgress from '@mui/material/CircularProgress';
 import { forceSimulation, forceManyBody, forceLink, forceCenter, forceZ } from 'd3-force-3d';
 // ✅ NEW: Import WebGL context manager
 import { SigmaContainerWithCleanup, ThreeJSContainerWithCleanup } from '../WebGLContextManager';
+import EmptyCorrelationNetwork, { hasRenderableCorrelationNetwork } from './EmptyCorrelationNetwork';
 import SlowLayoutControl from '../SlowLayoutControl';
 import { 
   applyClusteredSphereLayout,
@@ -2918,9 +2919,11 @@ const LoadNetworkGraph = ({
       console.log(`📊 Graph created: ${graph.nodes().length} nodes, ${graph.edges().length} edges`);
       
       // ✅ DEBUG: Log sample node and edge data
-      const sampleNode = graph.nodes()[0];
-      const sampleNodeAttrs = graph.getNodeAttributes(sampleNode);
-      console.log('🔍 Sample node attributes:', sampleNodeAttrs);
+      if (graph.nodes().length > 0) {
+        const sampleNode = graph.nodes()[0];
+        const sampleNodeAttrs = graph.getNodeAttributes(sampleNode);
+        console.log('🔍 Sample node attributes:', sampleNodeAttrs);
+      }
       
       if (graph.edges().length > 0) {
         const sampleEdge = graph.edges()[0];
@@ -3397,6 +3400,18 @@ if (isLoadingNetwork || !processedNetworkData) {
     </div>
   );
 }
+
+  // A successful correlation analysis may legitimately return no edges.
+  // Do not initialize Sigma or ThreeJS for an empty network.
+  if (!hasRenderableCorrelationNetwork(processedNetworkData)) {
+    return (
+      <EmptyCorrelationNetwork
+        clusterName={networkData.clusterName}
+        data={processedNetworkData}
+        onClose={onClose}
+      />
+    );
+  }
 
   return (
     <div style={{

@@ -130,8 +130,7 @@ const GlassSurface = styled('div')({
     height: '1px',
     zIndex: 0,
     pointerEvents: 'none',
-    background:
-      'linear-gradient(90deg, transparent, rgba(255,255,255,0.95), transparent)',
+    backgroundColor: 'rgba(255,255,255,0.75)',
   },
 
   '& > *': {

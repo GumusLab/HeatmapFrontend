@@ -31,7 +31,7 @@
     "mathjs": "^11.9.1",
     "minisearch": "^7.1.2",
     "react-ga4": "^2.1.0",
-    "react-router-dom": "^6.24.1",
+    "react-router-dom": "7.18.8",
     "react-scripts": "^5.0.1",
     "react-select": "^5.10.1",
     "reactflow": "^11.11.4",
@@ -118,6 +118,11 @@
     "typescript": "^4.8.4"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=20.0.0"
+  },
+  "jest": {
+    "moduleNameMapper": {
+      "^react-router/dom$": "<rootDir>/node_modules/react-router/dist/development/dom-export.js"
+    }
   }
 }

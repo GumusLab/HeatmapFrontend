@@ -164,7 +164,7 @@ and examples.
 
 ### Prerequisites
 
-- Node.js >= 18
+- Node.js >= 20 (Node.js 24 is used by the Docker build)
 - Python 3.11+
 - Backend repo: [GumusLab/HeatmapBackend](https://github.com/GumusLab/HeatmapBackend)
 

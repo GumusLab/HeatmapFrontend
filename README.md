@@ -14,8 +14,8 @@ continuous exploratory workflow.
 
 - [Frontend repository](https://github.com/GumusLab/HeatmapFrontend)
 - [Backend repository](https://github.com/GumusLab/HeatmapBackend)
-- [Frontend v2.3.0 release](https://github.com/GumusLab/HeatmapFrontend/releases/tag/v2.3.0)
-- [Backend v2.3.0 release](https://github.com/GumusLab/HeatmapBackend/releases/tag/v2.3.0)
+- [Frontend v2.3.1 release](https://github.com/GumusLab/HeatmapFrontend/releases/tag/v2.3.1)
+- [Backend v2.3.1 release](https://github.com/GumusLab/HeatmapBackend/releases/tag/v2.3.1)
 
 ## Quick Start with Docker Compose
 
@@ -60,7 +60,7 @@ docker compose up -d
 
 Open [http://localhost:8080](http://localhost:8080) in your browser.
 
-The Compose configuration uses matching frontend and backend v2.3.0 images.
+The Compose configuration uses matching frontend and backend v2.3.1 images.
 
 ### Enable AI Assistant (Optional)
 

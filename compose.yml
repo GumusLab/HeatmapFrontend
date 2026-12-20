@@ -1,6 +1,6 @@
 services:
   backend:
-    image: ghcr.io/gumuslab/clusterchirp-backend:v2.3.0
+    image: ghcr.io/gumuslab/clusterchirp-backend:v2.3.1
     platform: linux/amd64
 
     environment:
@@ -19,7 +19,7 @@ services:
       start_period: 10s
 
   frontend:
-    image: ghcr.io/gumuslab/clusterchirp:v2.3.0
+    image: ghcr.io/gumuslab/clusterchirp:v2.3.1
     platform: linux/amd64
 
     ports:

@@ -29,7 +29,6 @@ interface ChatInputProps {
     requiresAxisConfirmation?: boolean;
   }>;
   commandHistory?: string[];
-  rotatingGifUrl?: string;
   placeholder?: string;
   showSuggestions?: boolean;
   disabled?: boolean;
@@ -62,7 +61,6 @@ interface ChatMessage {
 
 const ChatBox: React.FC<ChatInputProps> = ({
   onSendMessage,
-  rotatingGifUrl,
   placeholder = "Chat with AI",
   showSuggestions = true,
   disabled = false,
@@ -591,78 +589,133 @@ const ChatBox: React.FC<ChatInputProps> = ({
   return (
     <Box ref={chatContainerRef} style={{ width, position: 'relative' }}>
       {/* Chat Input */}
-      <TextField
-        inputRef={inputRef}
-        id="outlined-basic"
-        label={placeholder}
-        variant="outlined"
-        multiline={true}
-        minRows={1}
-        maxRows={5}
-        value={inputValue}
-        onChange={handleInputChange}
-        onKeyPress={handleKeyPress}
-        onFocus={handleInputFocus}
-        fullWidth={true}
-        disabled={disabled || isProcessing || hasPendingAxisConfirmation}
-        sx={{
-          backgroundColor,
-          border: 'none',
-          color: '#1976d2',
-
-
-
-          '& .MuiOutlinedInput-root': {
-            color: '#1976d2',
+      <Box sx={{ position: 'relative', isolation: 'isolate' }}>
+        <Box
+          aria-hidden="true"
+          data-html2canvas-ignore="true"
+          sx={{
+            position: 'absolute',
+            inset: 0,
+            overflow: 'hidden',
+            borderRadius: '9px',
+            pointerEvents: 'none',
+            zIndex: 0,
+          }}
+        >
+          <Box
+            sx={{
+              position: 'absolute',
+              top: '50%',
+              left: '53%',
+              width: '86px',
+              height: '86px',
+              borderRadius: '50%',
+              border: '1px solid rgba(144,202,249,0.48)',
+              opacity: 0.85,
+              background: `
+                radial-gradient(ellipse at 27% 18%,
+                  rgba(255,255,255,0.98) 0%, transparent 32%),
+                radial-gradient(ellipse at 82% 78%,
+                  rgba(129,212,250,0.42) 0%, transparent 40%),
+                radial-gradient(ellipse at 16% 80%,
+                  rgba(225,190,231,0.30) 0%, transparent 38%),
+                radial-gradient(circle at 48% 45%,
+                  rgba(255,255,255,0.10) 42%,
+                  rgba(187,222,251,0.28) 74%,
+                  rgba(100,181,246,0.35) 100%)
+              `,
+              boxShadow: `
+                inset 2px 3px 6px rgba(255,255,255,0.95),
+                inset -3px -3px 7px rgba(100,181,246,0.30),
+                0 0 10px rgba(144,202,249,0.22)
+              `,
+              transform: 'translate(-50%, -50%)',
+              animation: 'clusterChirpGlassRotation 8s linear infinite',
+              '@keyframes clusterChirpGlassRotation': {
+                from: {
+                  transform: 'translate(-50%, -50%) rotate(0deg)',
+                },
+                to: {
+                  transform: 'translate(-50%, -50%) rotate(360deg)',
+                },
+              },
+              '@media (prefers-reduced-motion: reduce)': {
+                animation: 'none',
+              },
+            }}
+          />
+        </Box>
+        <TextField
+          inputRef={inputRef}
+          id="outlined-basic"
+          label={placeholder}
+          variant="outlined"
+          multiline={true}
+          minRows={1}
+          maxRows={5}
+          value={inputValue}
+          onChange={handleInputChange}
+          onKeyPress={handleKeyPress}
+          onFocus={handleInputFocus}
+          fullWidth={true}
+          disabled={disabled || isProcessing || hasPendingAxisConfirmation}
+          sx={{
+            position: 'relative',
+            zIndex: 1,
             backgroundColor,
             border: 'none',
-
-          },
-
-          // Remove the inner TextField border
-          '& .MuiOutlinedInput-notchedOutline': {
-            border: 'none',
             color: '#1976d2',
 
-          },
 
-          '& .MuiOutlinedInput-root:hover .MuiOutlinedInput-notchedOutline': {
-            border: 'none',
-            color: '#1976d2',
-          },
 
-          '& .MuiOutlinedInput-root.Mui-focused .MuiOutlinedInput-notchedOutline': {
-            border: 'none',
-            color: '#1976d2',
-          },
-        }}
-        InputProps={{
-          endAdornment: (
-            <InputAdornment position="end">
-              <IconButton
-                style={{ cursor: isProcessing ? "not-allowed" : "pointer" }}
-                aria-label="send message"
-                onClick={() => handleSendClick()}
-                disabled={!inputValue.trim() || disabled || isProcessing || hasPendingAxisConfirmation}
-              >
-                {isProcessing ? (
-                  <CircularProgress size={20} />
-                ) : (
-                  <SendIcon />
-                )}
-              </IconButton>
-            </InputAdornment>
-          ),
-        }}
-        style={{
-          border: '0px transparent',
-          overflow: 'visible',
-          backgroundImage: rotatingGifUrl ? `url(${rotatingGifUrl})` : 'none',
-          backgroundSize: "cover",
-          backgroundPosition: "center",
-          backgroundRepeat: "no-repeat",
-        }}
-      />
+            '& .MuiOutlinedInput-root': {
+              color: '#1976d2',
+              backgroundColor,
+              border: 'none',
+
+            },
+
+            // Remove the inner TextField border
+            '& .MuiOutlinedInput-notchedOutline': {
+              border: 'none',
+              color: '#1976d2',
+
+            },
+
+            '& .MuiOutlinedInput-root:hover .MuiOutlinedInput-notchedOutline': {
+              border: 'none',
+              color: '#1976d2',
+            },
+
+            '& .MuiOutlinedInput-root.Mui-focused .MuiOutlinedInput-notchedOutline': {
+              border: 'none',
+              color: '#1976d2',
+            },
+          }}
+          InputProps={{
+            endAdornment: (
+              <InputAdornment position="end">
+                <IconButton
+                  style={{ cursor: isProcessing ? "not-allowed" : "pointer" }}
+                  aria-label="send message"
+                  onClick={() => handleSendClick()}
+                  disabled={!inputValue.trim() || disabled || isProcessing || hasPendingAxisConfirmation}
+                >
+                  {isProcessing ? (
+                    <CircularProgress size={20} />
+                  ) : (
+                    <SendIcon />
+                  )}
+                </IconButton>
+              </InputAdornment>
+            ),
+          }}
+          style={{
+            border: '0px transparent',
+            overflow: 'visible',
+          }}
+        />
+      </Box>
 
       {/* Biological feature-axis confirmation */}
       {hasPendingAxisConfirmation && (

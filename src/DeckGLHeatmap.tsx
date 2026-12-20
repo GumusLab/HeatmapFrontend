@@ -3506,7 +3506,6 @@ export const DeckGLHeatmap = ({
   //   }
   // };
 
-  const rotatingGifUrl = 'https://i.pinimg.com/originals/39/b9/8f/39b98fd9cfae359c9d1fbee154bd279a.gif';
 
 
 
@@ -5824,7 +5823,6 @@ export const DeckGLHeatmap = ({
                 axisChoice?: 'row' | 'col'
               ) => handleOllamaSendClick(message, axisChoice)}
               commandHistory={commandHistory}
-              rotatingGifUrl={rotatingGifUrl}
               placeholder="Chat with AI Assistant"
               showSuggestions={true}
               disabled={false}

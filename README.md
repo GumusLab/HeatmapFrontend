@@ -25,7 +25,6 @@ Docker containers. No local Python or Node.js installation is required.
 ### Prerequisites
 
 - Docker with Docker Compose v2.
-- Authorized access to the ClusterChirp GitHub Container Registry packages.
 - An optional OpenAI API key for natural-language AI assistance.
 
 ### Installation
@@ -37,13 +36,9 @@ git clone https://github.com/GumusLab/HeatmapFrontend.git
 cd HeatmapFrontend
 ```
 
-The container packages are currently private. Authenticate with GitHub
-Container Registry using an authorized account and a token with
-package-read access:
-
-```bash
-docker login ghcr.io
-```
+The frontend and backend container images are publicly available through
+GitHub Container Registry (GHCR). No registry login or personal access token
+is required to download them.
 
 Create the local configuration file:
 
